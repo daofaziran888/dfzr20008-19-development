@@ -12,6 +12,14 @@
         <button class="btn" data-testid="export" type="button" @click="exportRows">
           导出{{ meta.name }}清单
         </button>
+        <RouterLink
+          v-if="meta.key === 'fund_use'"
+          class="btn"
+          data-testid="open-review"
+          :to="reviewLink"
+        >
+          导出复核核对单
+        </RouterLink>
       </div>
     </header>
 
@@ -60,6 +68,23 @@
             >
               {{ action }}
             </button>
+            <RouterLink
+              v-if="meta.key === 'fund_use'"
+              class="link"
+              :data-testid="`review-${row.id}`"
+              :to="reviewLinkFor(row)"
+            >
+              加入复核
+            </RouterLink>
+            <button
+              v-if="meta.key === 'service_eval'"
+              class="link"
+              type="button"
+              :data-testid="`supplement-${row.id}`"
+              @click="sendSupplement(row)"
+            >
+              补交核对单
+            </button>
           </td>
         </tr>
         <tr v-if="!rows.length">
@@ -103,6 +128,7 @@ import {
   moduleMeta,
   runAction as applyAction,
 } from '@/api/backend-service'
+import { supplementEvaluation } from '@/api/fund-review'
 import type { EntryRow } from '@/data/types'
 
 const props = defineProps<{ moduleKey: string }>()
@@ -115,6 +141,14 @@ const filterFields = meta.fields.slice(0, 3)
 const showCreate = ref(false)
 const creating = ref(false)
 const createValues = ref<Record<string, string>>({})
+const selectedFundIds = computed(() => rows.value.map((row) => Number(row.id)).filter(Boolean))
+const reviewLink = computed(() => ({
+  path: '/fund_review',
+  query: selectedFundIds.value.length ? { fund_ids: selectedFundIds.value.join(',') } : {},
+}))
+function reviewLinkFor(row: EntryRow) {
+  return { path: '/fund_review', query: { fund_ids: String(row.id) } }
+}
 const stats = computed(() => [
   { label: meta.metrics[0], value: total.value },
   { label: meta.metrics[1], value: rows.value.filter((row) => row.status === meta.statuses[1]).length },
@@ -173,6 +207,19 @@ async function runAction(action: string, row: EntryRow) {
     await reload()
   } catch (error) {
     errorMessage.value = error instanceof Error ? error.message : '操作失败'
+  }
+}
+
+async function sendSupplement(row: EntryRow) {
+  const sheetNumber = window.prompt('把这份评价凭据交给哪份核对单？请输入核对单编号', '')
+  if (!sheetNumber) return
+  errorMessage.value = ''
+  try {
+    const result = await supplementEvaluation(Number(row.id), sheetNumber.trim())
+    if (!result.ok) throw new Error(result.message)
+    window.alert(result.message)
+  } catch (error) {
+    errorMessage.value = error instanceof Error ? error.message : '补件失败'
   }
 }
 

@@ -69,6 +69,26 @@ npm run dev
 | 机构对接 | `agency_link` | 对接记录 | 对接机构、对接事项、经办人员 |
 | 经费使用 | `fund_use` | 支出记录 | 支出项目、金额、支出日期 |
 
+## 经费核对单（导出复核 → 补件 → 会签 → 付款）
+
+`经费使用` 模块的「导出复核核对单」入口（页面 `/fund_review`，接口
+`/api/fund_use/export-review`）把本轮勾选的经费做成一份复核快照：
+
+- 只导出本轮所选经费；服务评价必须按「关联服务类型 + 关联服务ID」精确匹配，
+  同编号的其他服务评价不会混入。
+- 文件里每笔款的金额、评价和会签资格来自同一次复核。补件只追加凭据，
+  历史文件凭原编号（`sheet_number`）重取时金额与当时佐证保持不变。
+- 补件凭据绑定到核对单的轮次（`/api/service_eval/{id}/supplement` 或
+  `/api/business/fund-review/sheets/{number}/supplements`）。
+- 试算文件的会签申请默认暂扣付款；付款只能由正式经费出账文件上的申请办理。
+- 单笔经费只有一个可付款额度；银行同一回执号重送只记一笔到账。
+- `POST /api/business/fund-review/reopen` 重开多份文件，复核哪份申请承接某笔经费、
+  各位签署人该继续哪笔业务。
+
+核心实现位于 `backend/app/services/fund_review.py`，接口见
+`backend/app/routers/fund_review.py` 与 `fund_review_alias.py`。
+
+
 ## 约定
 
 - 全部模块共享`frontend/src/views/WorkbenchView.vue|tsx`和一套资源路由。
